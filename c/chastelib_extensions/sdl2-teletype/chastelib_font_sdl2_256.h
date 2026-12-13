@@ -325,6 +325,35 @@ int sdl_putchar_slow(char c)
   sdl_time=SDL_GetTicks();
  }
  
+  /*
+  loop to capture and process input that happens
+  this allows the user to stop the program at any time
+  by clicking the X on the window or pressing q.
+  */
+  while(SDL_PollEvent(&e))
+  {
+   if(e.type == SDL_QUIT){exit(0);}
+
+   /*use Escape as a key that can also end this loop*/
+   if(e.type == SDL_KEYUP)
+   {
+    if(e.key.keysym.sym==SDLK_ESCAPE){exit(0);}
+   }
+
+   if(e.type == SDL_KEYDOWN /*&& e.key.repeat==0*/)
+   {
+    int key=e.key.keysym.sym;
+    switch(key)
+    {
+     /*use q as a key that can also end this loop*/
+     case SDLK_q:
+      exit(0);
+     break;
+    }
+   }
+  }
+  
+ 
  return c;
 }
 
@@ -369,6 +398,71 @@ void sdl_clear()
 }
 
 /*
+roll SDL surface pixels up by 1 pixel row
+pixels on top row become the pixels on the bottom row
+*/
+void SDL_roll_up()
+{
+ int width,height;
+ int i=0,x=0,y=0;
+ uint32_t t;
+ Uint32 *p; /*pointer to Surface Pointer*/
+ 
+ /*set the pointer to the pixels of main screen surface*/
+ p=(Uint32*)surface->pixels;
+ /*and get the width and height of this surface*/
+ width=surface->w;
+ height=surface->h;
+ 
+ while(x<width)
+ {
+  i=x;
+  t=p[i];
+  y=0;
+  while(y<height-1)
+  {
+   p[i]=p[i+width]; i+=width;
+   y++;
+  }
+  p[i]=t; /*use this to make top pixels reappear at bottom*/
+  x++;
+ }
+}
+
+
+/*
+scroll SDL surface pixels up by 1 pixel row
+pixels on bottom row are set to a default color
+*/
+void SDL_scroll_up()
+{
+ int width,height;
+ int i=0,x=0,y=0;
+ Uint32 *p; /*pointer to Surface Pointer*/
+ 
+ /*set the pointer to the pixels of main screen surface*/
+ p=(Uint32*)surface->pixels;
+ /*and get the width and height of this surface*/
+ width=surface->w;
+ height=surface->h;
+ 
+ while(x<width)
+ {
+  i=x;
+  y=0;
+  while(y<height-1)
+  {
+   p[i]=p[i+width]; i+=width;
+   y++;
+  }
+  p[i]=0x000000;
+  x++;
+ }
+}
+
+
+
+/*
  This function writes a string but wraps the text to always fit the screen.
 */
 
@@ -397,7 +491,29 @@ int sdl_putstring_wrapped(const char *s)
   }
   if(cursor_y+main_font.char_height*main_font.char_scale>=height)
   {
-   sdl_clear(); /*call the function that clears the screen and resets the cursor x and y to 0;*/
+   if(0) /*enable this to erase the screen and start fresh at the top*/
+   {
+    sdl_clear(); /*call the function that clears the screen and resets the cursor x and y to 0;*/
+   }
+   else /*scroll everything on the screen up and keep printing on the same page*/
+   {
+    int x=main_font.char_height*main_font.char_scale; /*how many times to we need to scroll up*/
+    while(x>0)
+    {
+     SDL_scroll_up();
+     SDL_UpdateWindowSurface(window); /*update window to show the results*/
+     x--;
+    }
+
+   /*
+   fix the x and y cursor coordinates to keep printing from the bottom
+   this allows for infinite smooth animations of typing
+   */    
+   cursor_x=cursor_left;
+   cursor_y-=main_font.char_height*main_font.char_scale;
+   cursor_y-=line_spacing_pixels; /*subtract for line space between lines for readability*/
+    
+   }
   }
   sdl_putchar(*p); /*print this character to the SDL window using a function I wrote*/
   putchar(*p);     /*print to stdout with libc putchar*/
@@ -427,6 +543,10 @@ void sdl_wait_escape()
    if(e.type == SDL_KEYUP)
    {
     if(e.key.keysym.sym==SDLK_ESCAPE){loop=0;}
+   }
+   if(e.type == SDL_KEYDOWN /*&& e.key.repeat==0*/)
+   {
+    if(e.key.keysym.sym==SDLK_q){loop=0;}
    }
   }
  }

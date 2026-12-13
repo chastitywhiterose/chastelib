@@ -107,20 +107,29 @@ void put_api_reverse(struct api_t *a)
  }
 }
 
+/*
+api_set_ui function
+
+first set all allocated digits of A to zero
+then set the lowest digits by repeated divisions and remainders of a standard unsigned integer
+*/
 
 void api_set_ui(struct api_t *a,unsigned int i)
 {
  int x=0;
+ while(x<a->length_max)
+ {
+  a->digits[x]=0;
+  x++;
+ }
+ x=0;
  while(i!=0)
  {
   a->digits[x]=i%radix;
   i/=radix;
   x++;
  }
- if(x>a->length)
- {
   a->length=x;
- }
 }
 
 
@@ -132,16 +141,24 @@ void api_set_ui(struct api_t *a,unsigned int i)
  x is used as index variable
  every digit in a is copied from b
  length of a is set to the length of b
+ the signbit is also copied
 */
 void api_mov(struct api_t *a,struct api_t *b)
 {
  int x=0;
+ while(x<a->length_max)
+ {
+  a->digits[x]=0;
+  x++;
+ }
+ x=0;
  while(x<b->length)
  {
   a->digits[x]=b->digits[x];
   x++;
  }
  a->length=b->length;
+ a->signbit=b->signbit;
 }
 
 
@@ -153,16 +170,27 @@ void api_mov(struct api_t *a,struct api_t *b)
  and should only be used once they are initialized
 */
 
+int max(int a,int b)
+{
+ if(a>b){return a;}
+ else{return b;}
+}
+
 
 /*
+ addition function
  a=a+b
  x is used as index variable
  y is used as carry variable
+ 
+ a->length is set to the highest length of the inputs
+ and plus 1 if a carry is involved
 */
 void api_add(struct api_t *a,struct api_t *b)
 {
- int x=0,y=0;
- while(x<a->length)
+ int x=0,y=0,length;
+ length=max(a->length,b->length);
+ while(x<length)
  {
   y+=a->digits[x];
   y+=b->digits[x];
@@ -170,10 +198,11 @@ void api_add(struct api_t *a,struct api_t *b)
   y/=radix;
   x++;
  }
+ a->length=length;
  if(y)
  {
   a->digits[x]=y;
-  a->length++;
+  a->length=length+1;
  }
 }
 
@@ -234,9 +263,10 @@ int api_sub(struct api_t *a,struct api_t *b)
  if(y!=0)
  {
   putstr("Warning: signbit changed to 1 for negative number.\n");
-  a->signbit=1;
-  api_mov(a,b);
-  api_sub(a,t);
+  putstr("Warning: negative api numbers are only simulated.\n");
+  api_mov(a,b); 
+  api_sub(a,t); /*subtract higher number from lower number*/
+  a->signbit=1; /*set the signbit*/
  }
 
  api_delete(t);
